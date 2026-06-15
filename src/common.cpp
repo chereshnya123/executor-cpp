@@ -1,16 +1,10 @@
 #include "common.h"
 
 #include <atomic>
-#include <cstdint>
 #include <functional>
-#include <memory>
-#include <thread>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_template_test_macros.hpp>
-
-#include "executor.h"
-#include "task.h"
 
 void TestTask::Run() {
     int expected = 0;
