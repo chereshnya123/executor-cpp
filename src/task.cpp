@@ -1,18 +1,8 @@
 #include "task.h"
 
-#include <atomic>
-#include <exception>
-#include <mutex>
 #include <random>
-#include <stdexcept>
-
 #include "executor.h"
 
-int GetRandomInt() {
-    static thread_local std::mt19937 generator{std::random_device{}()};
-    std::uniform_int_distribution<int> distribution(0, 19999999);
-    return distribution(generator);
-}
 namespace {
 bool IsFinishedState(TaskState state) {
     return state == TaskState::kCancel || state == TaskState::kFail || state == TaskState::kSuccess;
@@ -212,12 +202,10 @@ void Task::Notify(TaskState dependant_state) {
 }
 
 void Task::SetRunning() {
-    // std::unique_lock<std::mutex> ul{task_lock_};
     state_.store(TaskState::kRunning, std::memory_order_release);
 }
 
 void Task::SetSubmitted() {
-    // std::unique_lock<std::mutex> ul{task_lock_};
     state_.store(TaskState::kSubmitted, std::memory_order_release);
 }
 

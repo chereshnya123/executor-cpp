@@ -198,4 +198,3 @@ void Executor::NotifyTaskFinished() {
 std::shared_ptr<Executor> MakeThreadPoolExecutor(uint32_t num_threads) {
     return std::make_shared<Executor>(num_threads);
 }
-// Trigger

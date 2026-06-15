@@ -21,7 +21,7 @@ void Watchdog::Notify() {
 void Watchdog::WatchTask(TaskPtr task, std::chrono::system_clock::time_point deadline) {
     TaskWithDeadline task_with_deadline{task, deadline};
     std::unique_lock<std::mutex> ul{watchdog_lock_};
-    auto need_notify = task_heap_.empty() || task_heap_.top().deadline > deadline;
+    const auto need_notify = task_heap_.empty() || task_heap_.top().deadline > deadline;
     task_heap_.push(std::move(task_with_deadline));
     ul.unlock();
     if (need_notify) {
@@ -46,17 +46,20 @@ bool Watchdog::IsJoinable() {
 void Watchdog::Work() {
     while (!is_finished_.test(std::memory_order_acquire)) {
         std::unique_lock<std::mutex> ul{watchdog_lock_};
+        // While task heap is empty and we are not finished
         cv_.wait(ul, [this]() { return is_finished_.test() || !task_heap_.empty(); });
         if (is_finished_.test()) {
             return;
         }
 
+        // Take task from task heap
+        // and wait until its deadline
         auto task = task_heap_.top();
         task_heap_.pop();
         cv_.wait_until(ul, task.deadline, [this, &task]() {
             return is_finished_.test() ||
-                   (!task_heap_.empty() && task_heap_.top().deadline < task.deadline) ||
-                   (task.task->GetState() != TaskState::kWait &&
+                   (!task_heap_.empty() && task_heap_.top().deadline < task.deadline) || // Deadline is expired
+                   (task.task->GetState() != TaskState::kWait && // Task must not be executed
                     task.task->GetState() != TaskState::kReady);
         });
 
@@ -69,6 +72,8 @@ void Watchdog::Work() {
             continue;
         }
         ul.unlock();
+
+
         const auto task_state = task.task->GetState();
         if (task_state == TaskState::kWait) {
             task.task->Trigger();
@@ -77,6 +82,8 @@ void Watchdog::Work() {
         }
 
         auto now = std::chrono::system_clock::now();
+        // These vectors are needed to struggle with
+        // tasks spamming
         std::vector<TaskPtr> ready;
         ready.reserve(100);
         std::vector<TaskPtr> wait;
